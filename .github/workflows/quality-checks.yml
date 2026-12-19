@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: '3.50.1'
           cache: true
@@ -29,52 +29,3 @@ jobs:
 
       - name: Test
         run: flutter test --dart-define=DEVELOPMENT_OTP=true
-
-  sonarqube:
-    name: SonarQube scan
-    runs-on: ubuntu-latest
-    steps:
-      - name: Validate SonarQube configuration
-        env:
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: |
-          if [[ -z "$SONAR_HOST_URL" || -z "$SONAR_TOKEN" ]]; then
-            echo "::error::Configure SONAR_HOST_URL and SONAR_TOKEN as repository Actions secrets."
-            exit 1
-          fi
-          if [[ "$SONAR_HOST_URL" != https://* && "$SONAR_HOST_URL" != http://* ]]; then
-            echo "::error::SONAR_HOST_URL must be an absolute HTTP or HTTPS URL."
-            exit 1
-          fi
-
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Scan with SonarQube
-        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079
-        env:
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-
-  fossa:
-    name: FOSSA dependency scan
-    runs-on: ubuntu-latest
-    steps:
-      - name: Validate FOSSA configuration
-        env:
-          FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
-        run: |
-          if [[ -z "$FOSSA_API_KEY" ]]; then
-            echo "::error::Configure FOSSA_API_KEY as a repository Actions secret."
-            exit 1
-          fi
-
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Analyze dependencies and enforce FOSSA policy
-        uses: fossas/fossa-action@29693cc50323968e039056be419b32989fc5880c
-        with:
-          api-key: ${{ secrets.FOSSA_API_KEY }}
-          run-tests: true

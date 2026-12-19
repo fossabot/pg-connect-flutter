@@ -73,21 +73,10 @@ Run the existing development-login tests with
 
 ## CI quality and security checks
 
-The GitHub Actions workflow runs Flutter analysis and tests, a SonarQube scan,
-and a FOSSA dependency scan on every push. It can also be started manually
-from the Actions tab. It does not currently run dedicated secret or
-infrastructure-as-code scans.
+The GitHub Actions workflow runs Flutter analysis and tests on every push.
+It can also be started manually from the Actions tab. It does not currently
+run dedicated secret, infrastructure-as-code, or dependency-policy scans.
 CI uses Flutter 3.50.1; the app requires Flutter 3.47 or newer.
-
-Configure these repository Actions secrets in GitHub Settings → Secrets and
-variables → Actions. Scan jobs fail explicitly if their credentials are
-missing; the Flutter job does not require these secrets.
-
-- `SONAR_HOST_URL` and `SONAR_TOKEN` for a SonarQube server project with key
-  `pg-connect-flutter`. Install a Dart language plugin on the SonarQube server
-  if you want Dart source analysis; the scanner action itself does not add
-  language support.
-- `FOSSA_API_KEY` for the FOSSA project and policy check.
 
 ## Connected screens
 

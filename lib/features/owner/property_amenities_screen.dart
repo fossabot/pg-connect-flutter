@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/data_providers.dart';
@@ -31,10 +31,12 @@ class _PropertyAmenitiesScreenState extends ConsumerState<PropertyAmenitiesScree
         dio.get<List<dynamic>>('/owner/properties/${widget.propertyId}/amenities'),
       ]);
       if (responses.any((response) => response.data == null)) throw const FormatException('Missing amenities.');
-      if (mounted) setState(() {
-        amenities = responses[0].data!.map((item) => Map<String, dynamic>.from(item as Map)).toList();
-        selected = responses[1].data!.cast<String>().toSet();
-      });
+      if (mounted) {
+        setState(() {
+          amenities = responses[0].data!.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+          selected = responses[1].data!.cast<String>().toSet();
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => error = apiError(e));
     } finally {

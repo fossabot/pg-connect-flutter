@@ -76,8 +76,11 @@ Run the existing development-login tests with
 The GitHub Actions workflow runs Flutter analysis and tests, Cycode secret,
 SAST, and IaC scans, a SonarQube scan, and a FOSSA dependency scan on every
 push. It can also be started manually from the Actions tab.
+CI uses Flutter 3.50.1; the app requires Flutter 3.47 or newer.
 
-Configure these repository Actions secrets before pushing:
+Configure these repository Actions secrets in GitHub Settings → Secrets and
+variables → Actions. Scan jobs fail explicitly if their credentials are
+missing; the Flutter job does not require these secrets.
 
 - `SONAR_HOST_URL` and `SONAR_TOKEN` for a SonarQube server project with key
   `pg-connect-flutter`. Install a Dart language plugin on the SonarQube server

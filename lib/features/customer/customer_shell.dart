@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/data_providers.dart';
@@ -182,7 +182,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             }), child: const Text('Apply for owner access')),
           OutlinedButton(onPressed: busy ? null : () => run(controller.refreshProfile), child: const Text('Refresh account status')),
           OutlinedButton(onPressed: busy ? null : () => run(controller.signOut),
-            child: Text(firebaseAuthEnabled ? 'Sign out on all devices' : 'Sign out')),
+            child: const Text(firebaseAuthEnabled ? 'Sign out on all devices' : 'Sign out')),
         ]),
         if (auth.ownerId != null) ...[
           const SizedBox(height: 16),

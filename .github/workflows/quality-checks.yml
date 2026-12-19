@@ -18,7 +18,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.50.1'
           cache: true
 
       - name: Install dependencies
@@ -34,6 +34,16 @@ jobs:
     name: Cycode security scans
     runs-on: ubuntu-latest
     steps:
+      - name: Validate Cycode configuration
+        env:
+          CYCODE_CLIENT_ID: ${{ secrets.CYCODE_CLIENT_ID }}
+          CYCODE_CLIENT_SECRET: ${{ secrets.CYCODE_CLIENT_SECRET }}
+        run: |
+          if [[ -z "$CYCODE_CLIENT_ID" || -z "$CYCODE_CLIENT_SECRET" ]]; then
+            echo "::error::Configure CYCODE_CLIENT_ID and CYCODE_CLIENT_SECRET as repository Actions secrets."
+            exit 1
+          fi
+
       - name: Check out full history
         uses: actions/checkout@v4
         with:
@@ -69,6 +79,20 @@ jobs:
     name: SonarQube scan
     runs-on: ubuntu-latest
     steps:
+      - name: Validate SonarQube configuration
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [[ -z "$SONAR_HOST_URL" || -z "$SONAR_TOKEN" ]]; then
+            echo "::error::Configure SONAR_HOST_URL and SONAR_TOKEN as repository Actions secrets."
+            exit 1
+          fi
+          if [[ "$SONAR_HOST_URL" != https://* && "$SONAR_HOST_URL" != http://* ]]; then
+            echo "::error::SONAR_HOST_URL must be an absolute HTTP or HTTPS URL."
+            exit 1
+          fi
+
       - name: Check out source
         uses: actions/checkout@v4
 
@@ -82,6 +106,15 @@ jobs:
     name: FOSSA dependency scan
     runs-on: ubuntu-latest
     steps:
+      - name: Validate FOSSA configuration
+        env:
+          FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
+        run: |
+          if [[ -z "$FOSSA_API_KEY" ]]; then
+            echo "::error::Configure FOSSA_API_KEY as a repository Actions secret."
+            exit 1
+          fi
+
       - name: Check out source
         uses: actions/checkout@v4
 

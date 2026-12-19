@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/api/api_client.dart';
@@ -49,8 +49,10 @@ class _PropertyPhotosScreenState extends ConsumerState<PropertyPhotosScreen> {
         await ref.read(apiClientProvider).dio.post<Json>(path, data: form);
         uploaded++;
       }
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('$uploaded ${uploaded == 1 ? 'photo' : 'photos'} uploaded.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('$uploaded ${uploaded == 1 ? 'photo' : 'photos'} uploaded.')));
+      }
     } on FormatException catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
     } catch (error) {

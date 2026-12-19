@@ -15,6 +15,13 @@ final invoicesProvider = FutureProvider.autoDispose<List<Json>>((ref) => _list(r
 final ownerPropertiesProvider = FutureProvider.autoDispose<List<Json>>((ref) => _list(ref, '/owner/properties'));
 final ownerBookingsProvider = FutureProvider.autoDispose<List<Json>>((ref) => _list(ref, '/owner/bookings'));
 final ownerInvoicesProvider = FutureProvider.autoDispose<List<Json>>((ref) => _list(ref, '/owner/invoices'));
+final bookingEnquiriesProvider = FutureProvider.autoDispose.family<List<Json>, bool>(
+  (ref, owner) => _list(ref, '/${owner ? 'owner' : 'customer'}/booking-enquiries'));
+final settlementStatementProvider = FutureProvider.autoDispose<Json>((ref) async {
+  final response = await ref.read(apiClientProvider).dio.get<Json>('/owner/settlement-statement');
+  if (response.data == null) throw const FormatException('Missing settlement statement.');
+  return response.data!;
+});
 final inventoryProvider = FutureProvider.autoDispose.family<List<Json>, String>(
   (ref, propertyId) => _list(ref, '/owner/properties/$propertyId/rooms'));
 final ownerPhotosProvider = FutureProvider.autoDispose.family<List<Json>, String>(

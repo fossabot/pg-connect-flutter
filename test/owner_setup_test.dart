@@ -212,7 +212,9 @@ void main() {
     expect(sent?['bookingId'], 'approved');
   });
 
-  testWidgets('adds a room and bed to a property', (tester) async {
+  testWidgets('validates and saves room food prices and refundable advance', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     FlutterSecureStorage.setMockInitialValues({'pg_connect_access_token': 'token'});
     final api = ApiClient(TokenStorage());
     bool hasRoom = false;
@@ -221,11 +223,15 @@ void main() {
       if (request.method == 'GET' && request.path == '/owner/properties/property-id/rooms') {
         handler.resolve(Response(requestOptions: request, statusCode: 200, data: hasRoom ? [{
           'id': 'room-id', 'name': '101', 'monthlyRent': 8000, 'active': true,
+          'monthlyRentWithFood': 10000, 'advanceAmount': 15000, 'refundableAdvance': 12000,
+          'nonRefundableReason': 'Administration fee', 'refundTerms': 'Refund within 14 days after checkout.',
           'bedId': hasBed ? 'bed-id' : null, 'bedLabel': hasBed ? 'A' : null,
           'bedActive': hasBed ? true : null,
         }] : []));
       } else if (request.path == '/owner/properties/property-id/rooms') {
-        expect(request.data, {'name': '101', 'monthlyRent': '8000'});
+        expect(request.data, {'name': '101', 'monthlyRent': '8000', 'monthlyRentWithFood': '10000',
+          'advanceAmount': '15000', 'refundableAdvance': '12000', 'nonRefundableReason': 'Administration fee',
+          'refundTerms': 'Refund within 14 days after checkout.'});
         hasRoom = true;
         handler.resolve(Response(requestOptions: request, statusCode: 200, data: {'id': 'room-id'}));
       } else if (request.path == '/owner/rooms/room-id/beds') {
@@ -242,10 +248,24 @@ void main() {
     await tester.tap(find.text('Add room'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'Room name'), '101');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Monthly rent (INR)'), '8000');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Without food / month (INR)'), '8000');
+    await tester.tap(find.text('Food available'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'With food / month (INR)'), '10000');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Total advance (INR)'), '15000');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Refundable portion (INR)'), '16000');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cannot exceed the total advance.'), findsOneWidget);
+    expect(hasRoom, isFalse);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Refundable portion (INR)'), '12000');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Non-refundable reason'), 'Administration fee');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Payment & refund terms'), 'Refund within 14 days after checkout.');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Room 101'), findsOneWidget);
+    await tester.ensureVisible(find.text('Add bed'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add bed'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'Bed label'), 'A');

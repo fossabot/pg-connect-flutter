@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/data_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../features/operations/operations_screens.dart' show InboxButton;
 
 class BrandHeader extends StatelessWidget implements PreferredSizeWidget {
   const BrandHeader({super.key, this.owner = false, this.showBack = false});
@@ -17,6 +18,7 @@ class BrandHeader extends StatelessWidget implements PreferredSizeWidget {
     toolbarHeight: 68,
     backgroundColor: const Color(0xFFFCFDF9),
     automaticallyImplyLeading: showBack,
+    actions: const [InboxButton()],
     titleSpacing: showBack ? 0 : 20,
     title: Row(children: [
       Container(

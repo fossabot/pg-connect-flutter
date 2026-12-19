@@ -6,9 +6,13 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/design_widgets.dart';
+import '../../shared/widgets/pricing_summary.dart';
 import 'customer_home_screen.dart';
 import 'saved_properties_screen.dart';
 import '../payments/rent_payment_screen.dart';
+import '../payments/razorpay_checkout_screen.dart';
+import '../owner/marketplace_tools.dart' show BookingEnquiriesScreen;
+import '../operations/operations_screens.dart';
 
 class CustomerShell extends StatefulWidget {
   const CustomerShell({super.key});
@@ -39,7 +43,9 @@ class CustomerBookings extends ConsumerWidget {
     body: AsyncView<List<Json>>(value: ref.watch(bookingsProvider), retry: () => ref.invalidate(bookingsProvider),
       builder: (items) => ListView(padding: const EdgeInsets.all(16), children: [
           const EditorialHeading('Your bookings',
-            subtitle: 'Track requests and see what the owner has decided.'),
+            subtitle: 'Track confirmed stays, payments and existing requests.'),
+          TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+            builder: (_) => const BookingEnquiriesScreen())), child: const Text('Future move-in enquiries')),
           const SizedBox(height: 24),
           if (items.isEmpty)
             const EmptyPanel(icon: Icons.calendar_today_outlined, title: 'No bookings yet',
@@ -49,10 +55,17 @@ class CustomerBookings extends ConsumerWidget {
             child: DesignPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text(item['propertyName'] as String, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                StatusBadge(item['status'] as String),
+                StatusBadge(item['status'] == 'APPROVED' && item['bookingSource'] == 'ONLINE' ? 'CONFIRMED' : item['status'] as String),
               ]),
               const SizedBox(height: 8),
               Text('Room ${item['roomName']} · Bed ${item['bedLabel']}', style: const TextStyle(color: AppTheme.muted)),
+              const SizedBox(height: 12),
+              PricingSummary(pricing: item),
+              if (item['moveInDate'] != null) Text('Move-in: ${item['moveInDate']}'),
+              if (item['checkoutId'] is String)
+                OutlinedButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+                  builder: (_) => RazorpayCheckoutScreen(checkoutId: item['checkoutId'] as String))),
+                  child: Text(item['status'] == 'PAYMENT_PENDING' ? 'Resume payment / release hold' : 'Payment and refund status')),
               if (item['createdAt'] != null) ...[
                 const SizedBox(height: 12),
                 Text('${item['createdAt']}'.split('T').first,
@@ -116,23 +129,34 @@ class CustomerInvoices extends ConsumerWidget {
           const EditorialHeading('Your invoices',
             subtitle: 'Stay on top of the little things.'),
           const SizedBox(height: 8),
-          const Text('Stripe test checkout requires local test configuration.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+          const Text(stripeTestCheckout ? 'Stripe test checkout requires local test configuration.' :
+            'Razorpay test payments only. Live payments are disabled.', style: TextStyle(color: AppTheme.muted, fontSize: 12)),
           const SizedBox(height: 16),
           if (items.isEmpty)
             const EmptyPanel(icon: Icons.receipt_long_outlined, title: 'No invoices yet',
               message: 'Invoices for approved bookings will appear here.'),
           for (final item in items) Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: InvoiceCard(
+            child: Column(children: [InvoiceCard(
               invoice: item,
               onCheckout: item['status'] == 'UNPAID' || item['status'] == 'PARTIALLY_PAID'
               ? () async {
+                  if (!stripeTestCheckout) {
+                    await Navigator.of(context).push<void>(MaterialPageRoute(
+                      builder: (_) => RazorpayCheckoutScreen(checkoutId: item['checkoutId'] as String?, invoiceId: item['id'] as String)));
+                    return;
+                  }
                   final updated = await Navigator.of(context).push<bool>(MaterialPageRoute(
                     builder: (_) => RentPaymentScreen(invoiceId: item['id'] as String, outstandingBalance: item['balance'] as num)));
                   if (updated == true && context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment status refreshed.')));
                   }
                 } : null),
+              if (item['paymentCheckoutId'] is String)
+                TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+                  builder: (_) => RazorpayCheckoutScreen(checkoutId: item['paymentCheckoutId'] as String))),
+                  child: const Text('Rent payment and refund status')),
+            ]),
           ),
         ])));
 }
@@ -157,6 +181,15 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     return Scaffold(appBar: BrandHeader(owner: auth.role == UserRole.owner), body: ListView(padding: const EdgeInsets.all(16), children: [
       EditorialHeading(auth.role == UserRole.owner ? 'Owner account' : 'Your profile',
         subtitle: 'Your details and account settings.'),
+      const SizedBox(height: 20),
+      for (final entry in <(String, IconData, Widget)>[
+        ('Notifications', Icons.notifications_none, const InboxScreen()),
+        ('Payments and receipts', Icons.receipt_long_outlined, const ReceiptsScreen()),
+        ('Help and support', Icons.support_agent, const SupportScreen()),
+        ('Account deletion', Icons.person_remove_outlined, const AccountDeletionScreen()),
+        if (auth.isAdmin) ('Admin workspace', Icons.admin_panel_settings_outlined, const AdminScreen()),
+      ]) ListTile(leading: Icon(entry.$2, color: AppTheme.forest), title: Text(entry.$1),
+        trailing: const Icon(Icons.chevron_right), onTap: () => openOperations(context, entry.$3)),
       const SizedBox(height: 20),
       DesignPanel(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [

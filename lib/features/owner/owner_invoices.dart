@@ -6,6 +6,7 @@ import '../../core/api/data_providers.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/design_widgets.dart';
 import 'owner_inventory_screen.dart';
+import 'marketplace_tools.dart' show OwnerRefundScreen;
 
 class OwnerInvoices extends ConsumerWidget {
   const OwnerInvoices({super.key, this.embedded = false});
@@ -28,7 +29,13 @@ class OwnerInvoices extends ConsumerWidget {
             const EmptyPanel(icon: Icons.receipt_long_outlined, title: 'No invoices yet',
               message: 'Invoices for approved bookings will appear here.'),
           for (final item in items) Padding(padding: const EdgeInsets.only(bottom: 12),
-            child: InvoiceCard(invoice: item)),
+            child: Column(children: [
+              InvoiceCard(invoice: item),
+              if (item['paymentCheckoutId'] is String)
+                TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+                  builder: (_) => OwnerRefundScreen(checkoutId: item['paymentCheckoutId'] as String))),
+                  child: const Text('Rent payment and refund')),
+            ])),
         ])));
 }
 
@@ -89,7 +96,7 @@ class _CreateInvoiceState extends ConsumerState<CreateInvoice> {
     body: widget.booking != null ? invoiceForm([widget.booking!]) :
       AsyncView<List<Json>>(value: ref.watch(ownerBookingsProvider),
         retry: () => ref.invalidate(ownerBookingsProvider),
-        builder: (items) => invoiceForm(items.where((item) => item['status'] == 'APPROVED').toList())),
+        builder: (items) => invoiceForm(items.where((item) => item['status'] == 'APPROVED' && item['bookingSource'] != 'WALK_IN').toList())),
   );
 
   Widget invoiceForm(List<Json> bookings) => Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [

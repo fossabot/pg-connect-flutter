@@ -10,6 +10,7 @@ import 'owner_inventory_screen.dart';
 import 'owner_invoices.dart';
 import 'property_amenities_screen.dart';
 import 'property_photos_screen.dart';
+import 'marketplace_tools.dart';
 
 class OwnerShell extends StatefulWidget {
   const OwnerShell({super.key});
@@ -85,8 +86,14 @@ class OwnerBookings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(appBar: const BrandHeader(owner: true),
     body: AsyncView<List<Json>>(value: ref.watch(ownerBookingsProvider), retry: () => ref.invalidate(ownerBookingsProvider),
       builder: (items) => ListView(padding: const EdgeInsets.all(16), children: [
-          const EditorialHeading('Booking requests',
-            subtitle: 'Review and manage requests for your properties.'),
+          const EditorialHeading('Bookings and requests',
+            subtitle: 'Manage instant bookings, walk-ins and older approval requests.'),
+          Wrap(spacing: 8, children: [
+            OutlinedButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+              builder: (_) => const OwnerSettlementScreen())), child: const Text('Weekly settlements')),
+            OutlinedButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+              builder: (_) => const BookingEnquiriesScreen(owner: true))), child: const Text('Future enquiries')),
+          ]),
           const SizedBox(height: 24),
           if (items.isEmpty)
             const EmptyPanel(icon: Icons.calendar_today_outlined, title: 'No booking requests', message: 'Customer requests will show up here.'),

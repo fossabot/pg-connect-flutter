@@ -5,7 +5,9 @@ import '../../core/api/api_client.dart';
 import '../../core/api/data_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/design_widgets.dart';
+import '../../shared/widgets/pricing_summary.dart';
 import 'owner_invoices.dart';
+import 'marketplace_tools.dart';
 
 class OwnerBookingCard extends ConsumerStatefulWidget {
   const OwnerBookingCard({super.key, required this.item});
@@ -24,6 +26,7 @@ class _OwnerBookingCardState extends ConsumerState<OwnerBookingCard> {
       await ref.read(apiClientProvider).dio.post<void>('/owner/bookings/${widget.item['id']}/$action');
       ref.invalidate(ownerBookingsProvider);
       ref.invalidate(dashboardProvider);
+      ref.invalidate(settlementStatementProvider);
     } catch (e) {
       if (mounted) {
         final conflict = e is DioException && e.response?.statusCode == 409 &&
@@ -48,6 +51,16 @@ class _OwnerBookingCardState extends ConsumerState<OwnerBookingCard> {
     ));
     if (confirmed == true && mounted) await change('complete');
   }
+  Future<void> checkIn() async {
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Resident has moved in?'),
+      content: const Text('Only mark check-in after the resident actually joins. This makes collected advance eligible for weekly settlements.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Not yet')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm check-in')),
+      ]));
+    if (confirmed == true && mounted) await change('check-in');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +74,17 @@ class _OwnerBookingCardState extends ConsumerState<OwnerBookingCard> {
       const SizedBox(height: 8),
       Text('${item['propertyName']} · ${item['roomName']} · ${item['bedLabel']}',
         style: const TextStyle(color: AppTheme.muted)),
+      const SizedBox(height: 12),
+      PricingSummary(pricing: item),
+      if (item['moveInDate'] != null) Text('Move-in: ${item['moveInDate']}'),
+      if (item['bookingSource'] == 'ONLINE') Text(item['status'] == 'PAYMENT_PENDING'
+        ? 'Checkout hold - payment not yet verified.' : 'Online instant booking - see payment and refund status.'),
+      if (item['bookingSource'] == 'WALK_IN')
+        Text('Walk-in - recorded by owner, not gateway-verified.\nAdvance received: INR ${item['offlineAmountPaid']} via ${item['offlinePaymentMethod']}\n${item['offlinePaymentReference'] ?? ''}'),
+      if (item['checkoutId'] is String)
+        TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
+          builder: (_) => OwnerRefundScreen(checkoutId: item['checkoutId'] as String))),
+          child: const Text('Payment and refund')),
       if (item['status'] == 'PENDING') ...[
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -69,10 +93,13 @@ class _OwnerBookingCardState extends ConsumerState<OwnerBookingCard> {
         ]),
       ],
       if (item['status'] == 'APPROVED') ...[
-        TextButton.icon(icon: const Icon(Icons.add_card), label: const Text('Create invoice'),
+        if (item['moveInDate'] != null && item['checkedInAt'] == null)
+          OutlinedButton(onPressed: busy ? null : checkIn, child: const Text('Record resident check-in')),
+        if (item['bookingSource'] != 'WALK_IN') TextButton.icon(icon: const Icon(Icons.add_card), label: const Text('Create invoice'),
           onPressed: busy ? null : () => Navigator.of(context).push(MaterialPageRoute<bool>(
             builder: (_) => CreateInvoice(booking: item)))),
-        OutlinedButton(onPressed: busy ? null : complete, child: const Text('Mark completed')),
+        OutlinedButton(onPressed: busy || (item['bookingSource'] == 'ONLINE' && item['checkedInAt'] == null)
+          ? null : complete, child: const Text('Mark completed')),
       ],
     ]));
   }

@@ -4,8 +4,10 @@ import '../../core/api/api_client.dart';
 import '../../core/api/data_providers.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/design_widgets.dart';
+import '../../shared/widgets/pricing_summary.dart';
 import 'property_photos_screen.dart';
 import 'property_amenities_screen.dart';
+import 'marketplace_tools.dart' show WalkInBookingScreen;
 
 String? requiredText(String? value, int maxLength) {
   if (value == null || value.trim().isEmpty) return 'This field is required.';
@@ -21,6 +23,16 @@ String? validAmount(String? value) {
   }
   return null;
 }
+
+int? amountInPaise(String? value) {
+  final text = value?.trim() ?? '';
+  if (!RegExp(r'^\d{1,12}(\.\d{1,2})?$').hasMatch(text)) return null;
+  final parts = text.split('.');
+  return int.parse(parts.first) * 100 + (parts.length == 1 ? 0 : int.parse(parts.last.padRight(2, '0')));
+}
+
+String? validNonNegativeAmount(String? value) => amountInPaise(value) == null
+  ? 'Enter zero or a positive amount with up to 2 decimal places.' : null;
 
 class PropertyForm extends ConsumerStatefulWidget {
   const PropertyForm({super.key, this.property});
@@ -152,7 +164,7 @@ class InventoryScreen extends ConsumerWidget {
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Room ${room.first['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                   const SizedBox(height: 4),
-                  Text('₹${room.first['monthlyRent']} / month'),
+                  PricingSummary(pricing: room.first, roomPricing: true),
                 ])),
                 StatusBadge(room.first['active'] == true ? 'ACTIVE' : 'INACTIVE'),
               ]),
@@ -171,7 +183,12 @@ class InventoryScreen extends ConsumerWidget {
                   subtitle: Text(bed['bedActive'] == true ? 'Active' : 'Inactive'),
                   trailing: TextButton(child: const Text('Edit bed'),
                     onPressed: () => showDialog<void>(context: context,
-                      builder: (_) => InventoryForm(propertyId: id, room: room.first, bed: bed))))))),
+                      builder: (_) => InventoryForm(propertyId: id, room: room.first, bed: bed))),
+                  onTap: bed['bedActive'] != true || room.first['active'] != true ? null : () =>
+                    Navigator.push(context, MaterialPageRoute<bool>(builder: (_) =>
+                      WalkInBookingScreen(propertyId: id, room: room.first, bed: bed))))))),
+              if (room.any((row) => row['bedId'] != null))
+                const Text('Tap an active bed to register a walk-in; checkout holds and occupancy are checked by the server.'),
               if (!room.any((row) => row['bedId'] != null))
                 const Padding(padding: EdgeInsets.only(top: 12), child: Text('No beds added yet.')),
             ]))),
@@ -193,7 +210,8 @@ class InventoryForm extends ConsumerStatefulWidget {
 
 class _InventoryFormState extends ConsumerState<InventoryForm> {
   final form = GlobalKey<FormState>();
-  late final TextEditingController name, amount;
+  late final TextEditingController name, amount, foodAmount, advance, refundable, reason, terms;
+  late bool foodAvailable;
   late bool active;
   bool busy = false;
   String? error;
@@ -204,15 +222,32 @@ class _InventoryFormState extends ConsumerState<InventoryForm> {
     super.initState();
     name = TextEditingController(text: (isBed ? (widget.bed?['bedLabel']) : (widget.room?['name'])) as String?);
     amount = TextEditingController(text: widget.room?['monthlyRent']?.toString());
+    foodAmount = TextEditingController(text: widget.room?['monthlyRentWithFood']?.toString());
+    advance = TextEditingController(text: widget.room?['advanceAmount']?.toString() ?? '0');
+    refundable = TextEditingController(text: widget.room?['refundableAdvance']?.toString() ?? '0');
+    reason = TextEditingController(text: widget.room?['nonRefundableReason'] as String?);
+    terms = TextEditingController(text: widget.room?['refundTerms'] as String?);
+    foodAvailable = widget.room?['monthlyRentWithFood'] != null;
     active = (isBed ? (widget.bed?['bedActive']) : (widget.room?['active'])) as bool? ?? true;
   }
   @override
-  void dispose() { name.dispose(); amount.dispose(); super.dispose(); }
+  void dispose() {
+    for (final controller in [name, amount, foodAmount, advance, refundable, reason, terms]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
 
   Future<void> save() async {
     if (!form.currentState!.validate()) return;
     setState(() { busy = true; error = null; });
     final dio = ref.read(apiClientProvider).dio;
+    final roomBody = {
+      'name': name.text.trim(), 'monthlyRent': amount.text.trim(),
+      'monthlyRentWithFood': foodAvailable ? foodAmount.text.trim() : null,
+      'advanceAmount': advance.text.trim(), 'refundableAdvance': refundable.text.trim(),
+      'nonRefundableReason': reason.text.trim(), 'refundTerms': terms.text.trim(),
+    };
     try {
       if (isBed) {
         if (editing) {
@@ -222,10 +257,10 @@ class _InventoryFormState extends ConsumerState<InventoryForm> {
         }
       } else if (editing) {
         await dio.put<void>('/owner/rooms/${widget.room!['id']}',
-          data: {'name': name.text.trim(), 'monthlyRent': amount.text.trim(), 'active': active});
+          data: {...roomBody, 'active': active});
       } else {
         await dio.post<Json>('/owner/properties/${widget.propertyId}/rooms',
-          data: {'name': name.text.trim(), 'monthlyRent': amount.text.trim()});
+          data: roomBody);
       }
       ref.invalidate(inventoryProvider(widget.propertyId));
       ref.invalidate(propertiesProvider);
@@ -244,8 +279,41 @@ class _InventoryFormState extends ConsumerState<InventoryForm> {
     content: Form(key: form, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       TextFormField(controller: name, decoration: InputDecoration(labelText: isBed ? 'Bed label' : 'Room name'),
         validator: (value) => requiredText(value, 100)),
-      if (!isBed) TextFormField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(labelText: 'Monthly rent (INR)'), validator: validAmount),
+      if (!isBed) ...[
+        TextFormField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Without food / month (INR)'), validator: validAmount),
+        SwitchListTile(title: const Text('Food available'), value: foodAvailable,
+          onChanged: busy ? null : (value) => setState(() => foodAvailable = value)),
+        if (foodAvailable) TextFormField(controller: foodAmount,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'With food / month (INR)', helperText: 'Total rent including food.'),
+          validator: (value) {
+            final error = validAmount(value);
+            if (error != null) return error;
+            final base = amountInPaise(amount.text);
+            if (base != null && amountInPaise(value)! < base) return 'Must be at least the without-food rent.';
+            return null;
+          }),
+        TextFormField(controller: advance, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Total advance (INR)'), validator: validNonNegativeAmount),
+        TextFormField(controller: refundable, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Refundable portion (INR)', helperText: 'The remainder is non-refundable.'),
+          validator: (value) {
+            final error = validNonNegativeAmount(value);
+            if (error != null) return error;
+            final total = amountInPaise(advance.text);
+            if (total != null && amountInPaise(value)! > total) return 'Cannot exceed the total advance.';
+            return null;
+          }),
+        TextFormField(controller: reason, maxLength: 500,
+          decoration: const InputDecoration(labelText: 'Non-refundable reason'),
+          validator: (value) => (amountInPaise(advance.text) ?? 0) > (amountInPaise(refundable.text) ?? 0)
+            ? requiredText(value, 500) : null),
+        TextFormField(controller: terms, maxLength: 2000, maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Payment & refund terms',
+            helperText: 'Payable after approval. Include notice, deductions and refund timeline.'),
+          validator: (value) => (amountInPaise(advance.text) ?? 0) > 0 ? requiredText(value, 2000) : null),
+      ],
       if (editing) SwitchListTile(title: const Text('Active'), value: active,
         onChanged: busy ? null : (value) => setState(() => active = value)),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),

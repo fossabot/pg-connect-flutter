@@ -2,11 +2,14 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../payments/razorpay_checkout_screen.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/data_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/location/location_providers.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/design_widgets.dart';
+import '../../shared/widgets/pricing_summary.dart';
 import '../owner/owner_inventory_screen.dart' show validAmount;
 
 class CustomerHomeScreen extends ConsumerStatefulWidget {
@@ -26,6 +29,19 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
   bool loadingMore = false;
   bool morePageFull = true;
   int searchGeneration = 0;
+  String? priorityCity;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(cityLocationProvider, (previous, next) {
+      final city = next.valueOrNull;
+      if (city != null && city != priorityCity) {
+        priorityCity = city;
+        applyFilters();
+      }
+    }, fireImmediately: true);
+  }
 
   @override
   void dispose() { searchDebounce?.cancel(); query.dispose(); maxRent.dispose(); super.dispose(); }
@@ -38,6 +54,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
       return;
     }
     final params = <String, dynamic>{
+      if (priorityCity != null) 'priorityCity': priorityCity!,
       if (query.text.trim().isNotEmpty) 'query': query.text.trim(),
       if (rent.isNotEmpty) 'maxRent': rent,
       if (availableOnly) 'availableOnly': 'true',
@@ -163,7 +180,9 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final location = ref.watch(cityLocationProvider);
+    return Scaffold(
     appBar: const BrandHeader(),
     body: RefreshIndicator(
           onRefresh: () async {
@@ -186,6 +205,21 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
               subtitle: 'Explore paying guest stays that feel like home.',
             ),
             const SizedBox(height: 16),
+            location.when(
+              loading: () => const Text('Detecting your city...', style: TextStyle(color: AppTheme.muted)),
+              data: (city) => Row(children: [
+                const Icon(Icons.location_on_outlined, size: 18, color: AppTheme.forest),
+                const SizedBox(width: 6),
+                Expanded(child: Text('$city PGs shown first', style: const TextStyle(color: AppTheme.forest))),
+              ]),
+              error: (error, stack) => Row(children: [
+                Expanded(child: Text(error is LocationFailure ? error.message :
+                  'Unable to detect your city. All PGs are shown; you can search by city.',
+                  style: const TextStyle(color: AppTheme.muted, fontSize: 12))),
+                TextButton(onPressed: () => ref.invalidate(cityLocationProvider), child: const Text('Retry location')),
+              ]),
+            ),
+            const SizedBox(height: 12),
             Row(children: [
               Expanded(child: TextField(
                 controller: query,
@@ -255,6 +289,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
           ]),
     ),
   );
+  }
 }
 
 class CustomerPropertyCard extends StatelessWidget {
@@ -329,10 +364,101 @@ class _PropertyDetailsState extends ConsumerState<PropertyDetails> {
     if (response.data == null) throw const FormatException('Missing property response.');
     return response.data!;
   }
-  Future<void> book(String id) async {
+  Future<void> openAddress(Json item) async {
+    try {
+      final opened = await ref.read(openMapsProvider)(propertyMapsUri(
+        item['address'] as String, item['area'] as String, item['city'] as String));
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to open Maps on this device.')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to open Maps on this device.')));
+    }
+  }
+  Future<void> book(Json room, Json? bed, String propertyName,
+      {bool instant = false, bool testConfigured = false, bool futureOnly = false}) async {
+    if (busy) return;
+    final id = bed?['id'] as String?;
     setState(() => busy = true);
     try {
-      await ref.read(apiClientProvider).dio.post<Json>('/customer/bookings', data: {'bedId': id});
+      var withFood = false;
+      final today = DateUtils.dateOnly(DateTime.now());
+      var moveIn = today.add(Duration(days: futureOnly ? 8 : 0));
+      bool isEnquiry() => instant && moveIn.isAfter(today.add(const Duration(days: 7)));
+      final confirmed = await showModalBottomSheet<bool>(
+        context: context, isScrollControlled: true, useSafeArea: true,
+        builder: (context) => StatefulBuilder(builder: (context, update) =>
+          SingleChildScrollView(padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              EditorialHeading(instant ? 'Review your booking' : 'Review your request', fontSize: 24),
+              const SizedBox(height: 8),
+              Text('$propertyName · ${room['name']} · ${bed?['label'] ?? 'Future enquiry'}'),
+              if (instant) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(icon: const Icon(Icons.calendar_month),
+                  label: Text('Move-in: ${moveIn.toIso8601String().split('T').first}'),
+                  onPressed: () async {
+                    final date = await showDatePicker(context: context, initialDate: moveIn,
+                      firstDate: today.add(Duration(days: futureOnly ? 8 : 0)), lastDate: today.add(const Duration(days: 365)));
+                    if (date != null && context.mounted) update(() => moveIn = date);
+                  }),
+              ],
+              const SizedBox(height: 16),
+              if (room['monthlyRentWithFood'] != null) ...[
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Without food')),
+                    ButtonSegment(value: true, label: Text('With food')),
+                  ],
+                  selected: {withFood},
+                  onSelectionChanged: (values) => update(() => withFood = values.single)),
+                const SizedBox(height: 16),
+              ],
+              PricingSummary(pricing: room, roomPricing: true, withFood: withFood),
+              const SizedBox(height: 16),
+              Text(!instant ? 'Nothing charged now. Payment is due only after owner approval.' :
+                isEnquiry() ? 'Future enquiry only. No payment, reservation or guaranteed bed.' :
+                'Full advance secures the bed after server-verified payment. Checkout holds it for 10 minutes; no owner approval. Cancel before owner-recorded check-in for a full refund. After check-in, the agreed refund terms apply.',
+                style: const TextStyle(color: AppTheme.forest, fontWeight: FontWeight.w600)),
+              if (instant && !isEnquiry() && !testConfigured)
+                const Text('Test payments are not configured yet. Live payments are disabled.', style: TextStyle(color: Colors.red)),
+              if (instant && !isEnquiry() && (room['advanceAmount'] as num? ?? 0) <= 0)
+                const Text('The owner must configure a positive advance before instant booking.', style: TextStyle(color: Colors.red)),
+              const SizedBox(height: 16),
+              Wrap(spacing: 12, runSpacing: 8, children: [
+                OutlinedButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep browsing')),
+                FilledButton(onPressed: room['monthlyRent'] == null ||
+                    (instant && !isEnquiry() && (!testConfigured || (room['advanceAmount'] as num? ?? 0) <= 0))
+                  ? null : () => Navigator.pop(context, true),
+                  child: Text(!instant ? 'Confirm request' : isEnquiry() ? 'Send enquiry - no payment' : 'Continue to test payment')),
+              ]),
+            ]))),
+      );
+      if (confirmed != true || !mounted) return;
+      if (instant) {
+        if (isEnquiry()) {
+          await ref.read(apiClientProvider).dio.post<Json>('/customer/booking-enquiries', data: {
+            'roomId': room['id'], 'moveInDate': moveIn.toIso8601String().split('T').first, 'withFood': withFood,
+          });
+          ref.invalidate(bookingEnquiriesProvider(false));
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Enquiry sent. No payment taken and no bed reserved.')));
+          }
+        } else {
+          await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => RazorpayCheckoutScreen(booking: {
+            'bedId': id, 'withFood': withFood, 'pricingVersion': room['pricingVersion'],
+            'moveInDate': moveIn.toIso8601String().split('T').first,
+          })));
+        }
+        ref.invalidate(bookingsProvider);
+        if (mounted) setState(() => details = load());
+        return;
+      }
+      if (id == null) throw const FormatException('Missing bed ID.');
+      await ref.read(apiClientProvider).dio.post<Json>('/customer/bookings', data: {
+        'bedId': id, 'withFood': withFood, 'pricingVersion': room['pricingVersion'],
+      });
       ref.invalidate(bookingsProvider);
       if (mounted) {
         setState(() => requestedBedIds.add(id));
@@ -342,9 +468,12 @@ class _PropertyDetailsState extends ConsumerState<PropertyDetails> {
       if (mounted) {
         final conflict = e is DioException && e.response?.statusCode == 409 &&
           e.response?.data is Map && e.response?.data['code'] == 'ACTIVE_BOOKING_EXISTS';
-        if (conflict) setState(() { details = load(); });
+        final pricingChanged = e is DioException && e.response?.statusCode == 409 &&
+          e.response?.data is Map && e.response?.data['code'] == 'PRICING_CHANGED';
+        if (e is DioException && e.response?.statusCode == 409) setState(() { details = load(); });
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(conflict
           ? 'You already have an active request or booking at this property.'
+          : pricingChanged ? 'Pricing changed. Review the refreshed property details before requesting again.'
           : apiError(e))));
       }
     } finally {
@@ -373,8 +502,15 @@ class _PropertyDetailsState extends ConsumerState<PropertyDetails> {
       final hasApprovedBooking = activeBookings.any((booking) => booking['status'] == 'APPROVED');
       return ListView(padding: const EdgeInsets.all(16), children: [
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: EditorialHeading(item['name'] as String,
-            subtitle: '${item['address']}, ${item['area']}, ${item['city']}')),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            EditorialHeading(item['name'] as String),
+            TextButton.icon(
+              onPressed: () => openAddress(item),
+              icon: const Icon(Icons.location_on_outlined, size: 18),
+              label: Text('${item['address']}, ${item['area']}, ${item['city']}',
+                style: const TextStyle(decoration: TextDecoration.underline)),
+            ),
+          ])),
           const SizedBox(width: 12),
           SavePropertyButton(propertyId: widget.id),
         ]),
@@ -440,7 +576,8 @@ class _PropertyDetailsState extends ConsumerState<PropertyDetails> {
             ])),
           const SizedBox(height: 14),
         ],
-        const EditorialHeading('Rooms & beds', subtitle: 'Choose an available bed to request a stay.', fontSize: 24),
+        EditorialHeading('Rooms & beds', subtitle: item['instantBookingEnabled'] == true ?
+          'Pay the advance to book, or enquire about a later move-in.' : 'Choose an available bed to request a stay.', fontSize: 24),
         const SizedBox(height: 14),
         if (rooms.isEmpty) const Text('No rooms available.'),
         for (final room in rooms) Padding(
@@ -453,9 +590,13 @@ class _PropertyDetailsState extends ConsumerState<PropertyDetails> {
                 const SizedBox(width: 8),
                 Expanded(child: Text(room['name'] as String,
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
-                if (room['monthlyRent'] != null)
-                  Text('₹${room['monthlyRent']} / month', style: const TextStyle(fontWeight: FontWeight.w700)),
               ]),
+              const SizedBox(height: 12),
+              PricingSummary(pricing: room, roomPricing: true),
+              if (item['instantBookingEnabled'] == true)
+                TextButton(onPressed: busy ? null : () => book(room, null, item['name'] as String,
+                  instant: true, testConfigured: item['testCheckoutEnabled'] == true, futureOnly: true),
+                  child: const Text('Enquire for a future move-in')),
               const Divider(height: 24),
               if (!beds.any((bed) => bed['roomId'] == room['id']))
                 const Text('No beds available.', style: TextStyle(color: AppTheme.muted)),
@@ -497,8 +638,9 @@ class _PropertyDetailsState extends ConsumerState<PropertyDetails> {
                           child: FilledButton(onPressed: null, child: Text('Request')),
                         )
                       else
-                        FilledButton(onPressed: busy ? null : () => book(bed['id'] as String),
-                          child: const Text('Request')),
+                        FilledButton(onPressed: busy ? null : () => book(room, bed, item['name'] as String,
+                          instant: item['instantBookingEnabled'] == true, testConfigured: item['testCheckoutEnabled'] == true),
+                          child: Text(item['instantBookingEnabled'] == true ? 'Book bed' : 'Request')),
                     ]),
                 ),
             ]),

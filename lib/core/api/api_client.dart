@@ -15,6 +15,11 @@ String apiError(Object error) {
     final status = error.response?.statusCode;
     if (status == 401) return 'Session or code is invalid or expired.';
     if (status == 403) return 'You do not have permission for this action.';
+    final data = error.response?.data;
+    if ([400, 409, 502, 503].contains(status) && data is Map &&
+        data['detail'] is String && (data['detail'] as String).isNotEmpty) {
+      return data['detail'] as String;
+    }
     if (status == 409) return 'This request conflicts with existing data.';
     if (status == 429) return 'Please wait before trying again.';
     if (status != null) return 'Server error ($status). Please try again.';

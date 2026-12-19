@@ -9,6 +9,18 @@ currently listening on port 8081, start an Android emulator and run:
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8081/api/v1 --dart-define=DEVELOPMENT_OTP=true
 ```
 
+For a USB-connected Android phone, build the local test APK with:
+
+```bash
+flutter build apk --debug --dart-define=API_BASE_URL=http://127.0.0.1:8081/api/v1 --dart-define=DEVELOPMENT_OTP=true
+adb -s PHONE_DEVICE_ID reverse tcp:8081 tcp:8081
+```
+
+Install `build/app/outputs/flutter-apk/app-debug.apk`. Keep the phone connected
+and the backend running; this APK does not include a backend or work against a
+hosted service. Repeat ADB forwarding after reconnecting the phone. Emulator
+builds use `10.0.2.2`, not the phone's forwarded localhost address.
+
 The iOS runner targets iOS 15 or later. Building and running it requires Xcode,
 an iOS simulator or device, and CocoaPods or Flutter's Swift Package Manager
 support. Select your own bundle identifier and signing team in Xcode before
@@ -73,6 +85,65 @@ Run the existing development-login tests with
 
 ## Connected screens
 
+### Instant bookings, walk-ins and settlements (test mode)
+
+Enable `INSTANT_BOOKING_ENABLED=true` on the backend. Near-term bookings ask
+for an exact move-in date from today through the next seven days. After review,
+a ten-minute checkout hold is created and the full configured advance is paid
+through native **Razorpay test checkout**. Only backend-verified capture
+confirms the bed; a mobile callback is not proof of payment. Resume a checkout,
+release its hold, or check refunds from **Bookings**. SDK checkout is never
+opened with a live key. Positive advance and backend test credentials are
+required; zero advance does not silently create a free booking.
+
+Later dates (8-365 days ahead) create enquiries only, with no payment or bed
+reservation. These are available even when every bed is occupied. View them
+from **Bookings > Future move-in enquiries**.
+
+Owners tap an active bed in **My PGs > Inventory** to register a walk-in with
+resident details, move-in date and cash/UPI/bank advance actually collected.
+Internet is required; the server checks the same inventory and checkout holds.
+These payments are **recorded by the owner**, not gateway-verified or credited
+to the platform ledger. Phone numbers do not link residents to customer
+accounts, so online invoicing is unavailable for unverified walk-in residents.
+
+Owners record actual check-in from **Bookings**; collected online advance is
+held until then. **Weekly settlements** shows the test ledger, 5% commission
+on paid rent only, an INR 1,000 reserve per owner, refunds and recoverable owner
+debt. Weekly batches are **simulations**, not bank transfers. Test refunds can
+be requested from booking/invoice payment details. Before owner-recorded
+check-in, customer cancellation returns the full online advance; afterwards,
+owners return amounts under the disclosed terms. Refunds are not instant.
+Live payments/payouts, production marketplace onboarding and long-term deposit
+returns are not implemented; see the backend README for required configuration.
+
+### Room pricing and legacy booking requests
+
+Owners configure each room's monthly rent without food, optional total rent
+with food, total one-time advance and refundable portion. The remainder is
+non-refundable and requires a reason. A positive advance requires payment and
+refund terms, including the refund timeline. Existing rooms retain their rent,
+with food unavailable and zero advance until configured by the owner.
+
+Customers see this breakdown in PG details and choose their food option in
+the review sheet. Dismissing the sheet submits nothing. When instant booking
+is disabled, the legacy request flow charges nothing and requires owner
+approval. The selected rent,
+advance breakdown and terms are saved with the booking and shown to both
+customer and owner. Post-check-in refundable amounts are subject to those terms.
+Historical bookings whose prices
+were not recorded are labelled explicitly. If pricing changes before submission,
+the details refresh and the customer must review and confirm again.
+
+### Location and Maps
+
+Discovery requests location permission while in use, resolves the current city
+using the device geocoder, and prioritizes that city's PGs before pagination.
+Other cities remain visible and search filters still apply. If detection fails
+or permission is denied, a visible message allows retry and normal search.
+Exact coordinates are not sent to the backend or stored. Tapping a property's
+address opens a Google Maps search in an external app or browser.
+
 The app loads properties and available beds, submits booking requests, lists and
 cancels pending customer bookings after confirmation, and shows invoices. Approved owners can see
 their dashboard, property list and bookings, approve or reject requests, and
@@ -109,7 +180,7 @@ the backend README.
 
 - End-to-end Firebase sign-in validation and production security hardening.
 - Invoice editing, cancellation and automated recurring billing.
-- End-to-end Stripe sandbox testing, refunds, disputes and production readiness.
+- Real Razorpay/Stripe sandbox validation, disputes and production readiness.
   Do not enable live payments.
 - Production photo storage, notifications, receipts, subscriptions
   and broader tests.

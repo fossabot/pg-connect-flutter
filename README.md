@@ -71,6 +71,22 @@ for development only.
 Run the existing development-login tests with
 `flutter test --dart-define=DEVELOPMENT_OTP=true`.
 
+## CI quality and security checks
+
+The GitHub Actions workflow runs Flutter analysis and tests, Cycode secret,
+SAST, and IaC scans, a SonarQube scan, and a FOSSA dependency scan on every
+push. It can also be started manually from the Actions tab.
+
+Configure these repository Actions secrets before pushing:
+
+- `SONAR_HOST_URL` and `SONAR_TOKEN` for a SonarQube server project with key
+  `pg-connect-flutter`. Install a Dart language plugin on the SonarQube server
+  if you want Dart source analysis; the scanner action itself does not add
+  language support.
+- `FOSSA_API_KEY` for the FOSSA project and policy check.
+- `CYCODE_CLIENT_ID` and `CYCODE_CLIENT_SECRET` for Cycode CLI authentication
+  and scan reporting. The workflow pins the Cycode CLI to version `3.28.3`.
+
 ## Connected screens
 
 The app loads properties and available beds, submits booking requests, lists and

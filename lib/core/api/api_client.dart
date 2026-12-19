@@ -11,6 +11,8 @@ const stripeTestCheckout = bool.fromEnvironment('STRIPE_TEST_CHECKOUT');
 const stripePublishableKey = String.fromEnvironment('STRIPE_PUBLISHABLE_KEY');
 
 String apiError(Object error) {
+  if (error is StateError) return '${error.message}';
+  if (error is FormatException) return error.message;
   if (error is DioException) {
     final status = error.response?.statusCode;
     if (status == 401) return 'Session or code is invalid or expired.';

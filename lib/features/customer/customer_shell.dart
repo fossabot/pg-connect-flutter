@@ -12,6 +12,7 @@ import 'saved_properties_screen.dart';
 import '../payments/rent_payment_screen.dart';
 import '../payments/razorpay_checkout_screen.dart';
 import '../owner/marketplace_tools.dart' show BookingEnquiriesScreen;
+import '../operations/operations_screens.dart';
 
 class CustomerShell extends StatefulWidget {
   const CustomerShell({super.key});
@@ -180,6 +181,15 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     return Scaffold(appBar: BrandHeader(owner: auth.role == UserRole.owner), body: ListView(padding: const EdgeInsets.all(16), children: [
       EditorialHeading(auth.role == UserRole.owner ? 'Owner account' : 'Your profile',
         subtitle: 'Your details and account settings.'),
+      const SizedBox(height: 20),
+      for (final entry in <(String, IconData, Widget)>[
+        ('Notifications', Icons.notifications_none, const InboxScreen()),
+        ('Payments and receipts', Icons.receipt_long_outlined, const ReceiptsScreen()),
+        ('Help and support', Icons.support_agent, const SupportScreen()),
+        ('Account deletion', Icons.person_remove_outlined, const AccountDeletionScreen()),
+        if (auth.isAdmin) ('Admin workspace', Icons.admin_panel_settings_outlined, const AdminScreen()),
+      ]) ListTile(leading: Icon(entry.$2, color: AppTheme.forest), title: Text(entry.$1),
+        trailing: const Icon(Icons.chevron_right), onTap: () => openOperations(context, entry.$3)),
       const SizedBox(height: 20),
       DesignPanel(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [

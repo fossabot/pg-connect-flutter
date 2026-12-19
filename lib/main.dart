@@ -4,12 +4,13 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'app/pg_connect_app.dart';
 import 'core/api/api_client.dart';
+import 'core/notifications/push_notifications.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (firebaseAuthEnabled) {
+  if (firebaseAuthEnabled || devicePushEnabled) {
     try {
-      if (developmentOtp) throw StateError('Firebase and development OTP cannot be enabled together.');
+      if (firebaseAuthEnabled && developmentOtp) throw StateError('Firebase authentication and development OTP cannot be enabled together.');
       if (kReleaseMode && Uri.parse(apiBaseUrl).scheme != 'https') {
         throw StateError('Firebase authentication requires an HTTPS API in release builds.');
       }

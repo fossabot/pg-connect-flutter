@@ -1,7 +1,22 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
+    id("com.google.gms.google-services") apply false
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val firebaseConfig = file("google-services.json")
+val pushEnabled = providers.gradleProperty("dart-defines").orNull
+    ?.split(',')
+    ?.map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+    ?.contains("FIREBASE_PUSH_ENABLED=true") == true
+if (pushEnabled && !firebaseConfig.isFile) {
+    throw GradleException("Firebase push builds require android/app/google-services.json for native background initialization.")
+}
+if (firebaseConfig.isFile) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {

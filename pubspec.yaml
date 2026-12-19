@@ -21,6 +21,9 @@ dependencies:
   geolocator: ^14.0.2
   geocoding: ^4.0.0
   url_launcher: ^6.3.2
+  firebase_messaging: ^17.2.0
+  pdf: ^3.14.0
+  printing: ^6.0.0
 
 dev_dependencies:
   flutter_test:

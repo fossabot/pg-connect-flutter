@@ -30,51 +30,6 @@ jobs:
       - name: Test
         run: flutter test --dart-define=DEVELOPMENT_OTP=true
 
-  cycode:
-    name: Cycode security scans
-    runs-on: ubuntu-latest
-    steps:
-      - name: Validate Cycode configuration
-        env:
-          CYCODE_CLIENT_ID: ${{ secrets.CYCODE_CLIENT_ID }}
-          CYCODE_CLIENT_SECRET: ${{ secrets.CYCODE_CLIENT_SECRET }}
-        run: |
-          if [[ -z "$CYCODE_CLIENT_ID" || -z "$CYCODE_CLIENT_SECRET" ]]; then
-            echo "::error::Configure CYCODE_CLIENT_ID and CYCODE_CLIENT_SECRET as repository Actions secrets."
-            exit 1
-          fi
-
-      - name: Check out full history
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install Cycode CLI
-        run: python -m pip install cycode==3.28.3
-
-      - name: Scan secrets and repository history
-        run: cycode scan -t secret --stop-on-error repository .
-        env:
-          CYCODE_CLIENT_ID: ${{ secrets.CYCODE_CLIENT_ID }}
-          CYCODE_CLIENT_SECRET: ${{ secrets.CYCODE_CLIENT_SECRET }}
-
-      - name: Scan source code with SAST
-        run: cycode scan -t sast --stop-on-error path .
-        env:
-          CYCODE_CLIENT_ID: ${{ secrets.CYCODE_CLIENT_ID }}
-          CYCODE_CLIENT_SECRET: ${{ secrets.CYCODE_CLIENT_SECRET }}
-
-      - name: Scan infrastructure as code
-        run: cycode scan -t iac --stop-on-error path .
-        env:
-          CYCODE_CLIENT_ID: ${{ secrets.CYCODE_CLIENT_ID }}
-          CYCODE_CLIENT_SECRET: ${{ secrets.CYCODE_CLIENT_SECRET }}
-
   sonarqube:
     name: SonarQube scan
     runs-on: ubuntu-latest

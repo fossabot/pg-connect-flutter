@@ -73,9 +73,10 @@ Run the existing development-login tests with
 
 ## CI quality and security checks
 
-The GitHub Actions workflow runs Flutter analysis and tests, Cycode secret,
-SAST, and IaC scans, a SonarQube scan, and a FOSSA dependency scan on every
-push. It can also be started manually from the Actions tab.
+The GitHub Actions workflow runs Flutter analysis and tests, a SonarQube scan,
+and a FOSSA dependency scan on every push. It can also be started manually
+from the Actions tab. It does not currently run dedicated secret or
+infrastructure-as-code scans.
 CI uses Flutter 3.50.1; the app requires Flutter 3.47 or newer.
 
 Configure these repository Actions secrets in GitHub Settings → Secrets and
@@ -87,8 +88,6 @@ missing; the Flutter job does not require these secrets.
   if you want Dart source analysis; the scanner action itself does not add
   language support.
 - `FOSSA_API_KEY` for the FOSSA project and policy check.
-- `CYCODE_CLIENT_ID` and `CYCODE_CLIENT_SECRET` for Cycode CLI authentication
-  and scan reporting. The workflow pins the Cycode CLI to version `3.28.3`.
 
 ## Connected screens
 

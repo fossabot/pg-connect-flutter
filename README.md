@@ -1,4 +1,6 @@
 # PG Connect Flutter starter
+[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fmounishmars%2Fpg-connect-flutter.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fmounishmars%2Fpg-connect-flutter?ref=badge_shield)
+
 
 ## Local development
 
@@ -295,3 +297,7 @@ Native plugin changes require a full rebuild; hot reload is insufficient.
 For an iOS simulator, select its device ID and replace the Android API URL with
 `http://localhost:8081/api/v1`. The iOS URL scheme is configured for Stripe
 redirects, but iOS checkout still needs end-to-end testing.
+
+
+## License
+[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fmounishmars%2Fpg-connect-flutter.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2Fmounishmars%2Fpg-connect-flutter?ref=badge_large)

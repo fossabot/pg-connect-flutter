@@ -183,7 +183,7 @@ class _OwnerRefundScreenState extends ConsumerState<OwnerRefundScreen> {
       if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
       if (snapshot.hasError) {
         return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(apiError(snapshot.error!)), TextButton(onPressed: () => setState(() => details = load()), child: const Text('Retry')),
+          Text(apiError(snapshot.error!)), TextButton(onPressed: () => setState(() { details = load(); }), child: const Text('Retry')),
         ]));
       }
       final item = snapshot.requireData;
@@ -198,7 +198,7 @@ class _OwnerRefundScreenState extends ConsumerState<OwnerRefundScreen> {
           maxLines: 3, validator: (v) => requiredText(v, 1000)),
         if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
         FilledButton(onPressed: busy || item['status'] != 'PAID' ? null : refund, child: const Text('Request test refund')),
-        OutlinedButton(onPressed: busy ? null : () => setState(() => details = load()), child: const Text('Refresh status')),
+        OutlinedButton(onPressed: busy ? null : () => setState(() { details = load(); }), child: const Text('Refresh status')),
       ]));
     }));
 }

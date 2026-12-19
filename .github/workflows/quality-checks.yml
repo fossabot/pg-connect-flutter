@@ -57,6 +57,8 @@ jobs:
         run: |
           flutter pub get --enforce-lockfile
           flutter build apk --debug
+      - name: Generate test coverage
+        run: flutter test --coverage --dart-define=DEVELOPMENT_OTP=true
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:

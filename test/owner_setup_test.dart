@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:pg_connect/core/api/api_client.dart';
 import 'package:pg_connect/core/api/data_providers.dart';
 import 'package:pg_connect/core/auth/token_storage.dart';
+import 'package:pg_connect/features/owner/marketplace_tools.dart';
 import 'package:pg_connect/features/owner/owner_inventory_screen.dart';
 import 'package:pg_connect/features/owner/owner_invoices.dart';
 import 'package:pg_connect/features/owner/property_photos_screen.dart';
@@ -24,6 +25,35 @@ class TestPhotoPicker extends ImagePicker {
 }
 
 void main() {
+  testWidgets('retries loading payment details after an error', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({'pg_connect_access_token': 'token'});
+    final api = ApiClient(TokenStorage());
+    var requests = 0;
+    api.dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      expect(request.path, '/owner/checkouts/checkout-id');
+      requests++;
+      if (requests == 1) {
+        handler.reject(DioException(requestOptions: request));
+      } else {
+        handler.resolve(Response(requestOptions: request, statusCode: 200,
+          data: {'amount': 100, 'status': 'PAID', 'refunds': <dynamic>[]}));
+      }
+    }));
+    await tester.pumpWidget(ProviderScope(overrides: [apiClientProvider.overrideWithValue(api)],
+      child: const MaterialApp(home: OwnerRefundScreen(checkoutId: 'checkout-id'))));
+    await tester.pumpAndSettle();
+    expect(find.text('Cannot reach the server. Check your connection and API URL.'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(requests, 2);
+    expect(find.text('Captured amount: INR 100 - PAID'), findsOneWidget);
+    await tester.ensureVisible(find.text('Refresh status'));
+    await tester.tap(find.text('Refresh status'));
+    await tester.pumpAndSettle();
+    expect(requests, 3);
+    expect(find.text('Captured amount: INR 100 - PAID'), findsOneWidget);
+  });
+
   testWidgets('saves selected catalog amenities for the owner property', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));

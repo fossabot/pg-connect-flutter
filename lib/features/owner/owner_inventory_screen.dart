@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/data_providers.dart';
 import '../../shared/widgets/async_view.dart';
+import '../../shared/widgets/design_widgets.dart';
 import 'property_photos_screen.dart';
 import 'property_amenities_screen.dart';
 
@@ -81,21 +82,31 @@ class _PropertyFormState extends ConsumerState<PropertyForm> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.property == null ? 'Add property' : 'Edit property')),
-    body: Form(key: form, child: ListView(padding: const EdgeInsets.all(20), children: [
+    body: Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
+      EditorialHeading(widget.property == null ? 'Add property' : 'Edit property',
+        subtitle: 'Tell residents about your property.'),
+      const SizedBox(height: 24),
+      DesignPanel(padding: const EdgeInsets.all(20), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
       TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Property name'),
         validator: (v) => requiredText(v, 150)),
-      TextFormField(controller: description, decoration: const InputDecoration(labelText: 'Description'),
-        maxLength: 5000, maxLines: 3),
+      const SizedBox(height: 12),
       TextFormField(controller: address, decoration: const InputDecoration(labelText: 'Address'),
         validator: (v) => requiredText(v, 1000)),
+      const SizedBox(height: 12),
       TextFormField(controller: area, decoration: const InputDecoration(labelText: 'Area'),
         validator: (v) => requiredText(v, 150)),
+      const SizedBox(height: 12),
       TextFormField(controller: city, decoration: const InputDecoration(labelText: 'City'),
         validator: (v) => requiredText(v, 150)),
-      SwitchListTile(title: const Text('Visible to customers'), value: active,
-        onChanged: busy ? null : (value) => setState(() => active = value)),
+      const SizedBox(height: 12),
+      TextFormField(controller: description, decoration: const InputDecoration(labelText: 'Description'),
+        maxLength: 5000, maxLines: 3),
+      Material(type: MaterialType.transparency, child: SwitchListTile(title: const Text('Visible to customers'), value: active,
+        onChanged: busy ? null : (value) => setState(() => active = value))),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
       FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Saving...' : 'Save property')),
+      ])),
     ])));
 }
 
@@ -118,34 +129,52 @@ class InventoryScreen extends ConsumerWidget {
           if (changed == true && context.mounted) Navigator.of(context).pop();
         }),
       ]),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showDialog<void>(context: context,
-          builder: (_) => InventoryForm(propertyId: id)),
-        icon: const Icon(Icons.add), label: const Text('Add room')),
       body: AsyncView<List<Json>>(value: inventory, retry: () => ref.invalidate(inventoryProvider(id)),
         builder: (rows) {
           final rooms = <String, List<Json>>{};
           for (final row in rows) {
             rooms.putIfAbsent(row['id'] as String, () => []).add(row);
           }
-          if (rooms.isEmpty) return const Center(child: Text('No rooms yet. Add a room to get started.'));
-          return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
-            for (final room in rooms.values) Card(child: Column(children: [
-              ListTile(title: Text('Room ${room.first['name']}'),
-                subtitle: Text('₹${room.first['monthlyRent']} / month · ${room.first['active'] == true ? 'Active' : 'Inactive'}'),
-                trailing: IconButton(icon: const Icon(Icons.edit), tooltip: 'Edit room',
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            EditorialHeading('Room inventory', subtitle: property['name'] as String),
+            const SizedBox(height: 16),
+            Align(alignment: Alignment.centerLeft, child: FilledButton.icon(
+              onPressed: () => showDialog<void>(context: context,
+                builder: (_) => InventoryForm(propertyId: id)),
+              icon: const Icon(Icons.add, size: 18), label: const Text('Add room'))),
+            const SizedBox(height: 24),
+            if (rooms.isEmpty) const EmptyPanel(icon: Icons.bed_outlined, title: 'No rooms yet',
+              message: 'Add a room to set its rent and create beds.'),
+            for (final room in rooms.values) Padding(padding: const EdgeInsets.only(bottom: 16),
+              child: DesignPanel(padding: const EdgeInsets.all(16), child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Room ${room.first['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text('₹${room.first['monthlyRent']} / month'),
+                ])),
+                StatusBadge(room.first['active'] == true ? 'ACTIVE' : 'INACTIVE'),
+              ]),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                OutlinedButton(onPressed: () => showDialog<void>(context: context,
+                    builder: (_) => InventoryForm(propertyId: id, room: room.first)), child: const Text('Edit room')),
+                OutlinedButton.icon(icon: const Icon(Icons.add, size: 17), label: const Text('Add bed'),
                   onPressed: () => showDialog<void>(context: context,
-                    builder: (_) => InventoryForm(propertyId: id, room: room.first)))),
+                    builder: (_) => InventoryForm(propertyId: id, room: room.first, addingBed: true))),
+              ]),
               for (final bed in room.where((row) => row['bedId'] != null))
-                ListTile(title: Text('Bed ${bed['bedLabel']}'),
+                Padding(padding: const EdgeInsets.only(top: 8), child: Container(
+                  decoration: BoxDecoration(color: const Color(0xFFF7F8F3), borderRadius: BorderRadius.circular(12)),
+                  child: Material(type: MaterialType.transparency, child: ListTile(title: Text('Bed ${bed['bedLabel']}'),
                   subtitle: Text(bed['bedActive'] == true ? 'Active' : 'Inactive'),
-                  trailing: IconButton(icon: const Icon(Icons.edit), tooltip: 'Edit bed',
+                  trailing: TextButton(child: const Text('Edit bed'),
                     onPressed: () => showDialog<void>(context: context,
-                      builder: (_) => InventoryForm(propertyId: id, room: room.first, bed: bed)))),
-              TextButton.icon(icon: const Icon(Icons.add), label: const Text('Add bed'),
-                onPressed: () => showDialog<void>(context: context,
-                  builder: (_) => InventoryForm(propertyId: id, room: room.first, addingBed: true))),
-            ])),
+                      builder: (_) => InventoryForm(propertyId: id, room: room.first, bed: bed))))))),
+              if (!room.any((row) => row['bedId'] != null))
+                const Padding(padding: EdgeInsets.only(top: 12), child: Text('No beds added yet.')),
+            ]))),
           ]);
         }),
     );

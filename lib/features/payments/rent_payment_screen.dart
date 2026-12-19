@@ -175,16 +175,21 @@ class _RentPaymentScreenState extends ConsumerState<RentPaymentScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Test rent payment')),
-    body: !enabled ? const Center(child: Text('Stripe test checkout is not configured.')) :
-      loading ? const Center(child: CircularProgressIndicator()) :
-      Form(key: form, child: ListView(padding: const EdgeInsets.all(20), children: [
-        DesignPanel(color: AppTheme.paleGreen, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    body: loading && enabled ? const Center(child: CircularProgressIndicator()) :
+      Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
+        const EditorialHeading('Test checkout',
+          subtitle: 'Test mode only. No real charges should be made.'),
+        const SizedBox(height: 24),
+        if (!enabled)
+          const EmptyPanel(icon: Icons.receipt_long_outlined, title: 'Checkout unavailable',
+            message: 'Stripe test checkout is not configured.')
+        else DesignPanel(padding: const EdgeInsets.all(20), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('OUTSTANDING BALANCE', style: TextStyle(color: AppTheme.muted, fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text('₹${widget.outstandingBalance.toStringAsFixed(2)}', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           const Text('Test mode only. Payments go to the platform account, not to the owner.', style: TextStyle(color: AppTheme.muted)),
-        ])),
         const SizedBox(height: 18),
         TextFormField(controller: amount, enabled: !busy && active == null && pending == null,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -209,5 +214,6 @@ class _RentPaymentScreenState extends ConsumerState<RentPaymentScreen> {
           TextButton(onPressed: busy ? null : check, child: const Text('Check payment status')),
           TextButton(onPressed: busy ? null : cancel, child: const Text('Cancel open payment')),
         ],
+        ])),
       ])));
 }

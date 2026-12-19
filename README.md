@@ -74,18 +74,33 @@ Run the existing development-login tests with
 ## Connected screens
 
 The app loads properties and available beds, submits booking requests, lists and
-cancels pending customer bookings, and shows invoices. Approved owners can see
-their dashboard, property list and bookings, and approve or reject requests.
+cancels pending customer bookings after confirmation, and shows invoices. Approved owners can see
+their dashboard, property list and bookings, approve or reject requests, and
+mark approved bookings completed after confirmation. Completing a booking frees
+the bed but does not change existing invoices.
+Each customer may have one pending or approved booking per property; cancelling
+a request, rejection or completion permits another when no active booking
+remains. Existing duplicate requests must be reviewed individually.
+Other beds show a disabled **Request** button while an active booking remains.
 Owners can add and edit properties, rooms and beds, and create invoices for
 approved bookings. From a property, use **Manage photos** to upload JPEG or
 PNG images (up to 10 photos, 5 MiB and 16 megapixels each), choose the cover,
 change their order or delete them. Photos on active properties are public;
-remove sensitive image metadata such as location before uploading. The invoice
-list is available from the bookings screen.
+customers can swipe the gallery or tap a thumbnail to view them. Remove
+sensitive image metadata such as location before uploading. Owners can
+create an invoice from the invoice tab by selecting an approved booking, or
+directly from an approved booking.
+The owner overview shows the latest pending booking requests with approval and
+rejection actions. Property and booking lists are capped at 100 by the API; when
+that limit is reached, overview counts are lower bounds and pending requests
+only cover the 100 most recent bookings.
 Owners can select standard amenities using **Manage amenities**. Residents can
 search by property, city or area, filter by maximum rent, available beds and
 amenities, load more results, and save properties from their detail pages.
-Use **Search** to apply changed filters; saved properties are account-specific.
+Search updates after typing; use **Apply filters** in the filter sheet or the
+quick filters to refine results. Saved properties are account-specific and can also be saved or
+removed using the heart on a listing. Customer and owner navigation include
+dedicated saved-stays and invoice tabs respectively.
 The account screen allows owner applications and role switching for approved
 owners. An administrator must approve owner applications via the backend; see
 the backend README.

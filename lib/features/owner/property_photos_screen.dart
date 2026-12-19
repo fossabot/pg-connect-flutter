@@ -96,19 +96,25 @@ class _PropertyPhotosScreenState extends ConsumerState<PropertyPhotosScreen> {
     appBar: AppBar(title: const Text('Property photos')),
     body: AsyncView<List<Json>>(value: ref.watch(ownerPhotosProvider(widget.propertyId)),
       retry: () => ref.invalidate(ownerPhotosProvider(widget.propertyId)),
-      builder: (photos) => ListView(padding: const EdgeInsets.all(20), children: [
+      builder: (photos) => ListView(padding: const EdgeInsets.all(16), children: [
+        const EditorialHeading('Property photos',
+          subtitle: 'Show guests what makes this space special.'),
+        const SizedBox(height: 16),
         Text('${photos.length} of 10 photos · JPEG or PNG, up to 5 MB and 16 megapixels each'),
         const SizedBox(height: 12),
-        FilledButton.icon(
+        Align(alignment: Alignment.centerLeft, child: FilledButton.icon(
           onPressed: busy || photos.length >= 10 ? null : () => upload(photos.length),
           icon: const Icon(Icons.add_photo_alternate_outlined), label: const Text('Add photos'),
-        ),
-        const SizedBox(height: 12),
-        if (photos.isEmpty) const Text('No photos yet. The first photo will be the cover.'),
+        )),
+        const SizedBox(height: 24),
+        if (photos.isEmpty) const EmptyPanel(icon: Icons.image_outlined, title: 'No photos yet',
+          message: 'Add a photo to give guests a look at the space. The first photo will be the cover.'),
         for (var index = 0; index < photos.length; index++)
           Padding(padding: const EdgeInsets.only(bottom: 12), child: Card(clipBehavior: Clip.antiAlias,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              PropertyPhoto(path: '$path/${photos[index]['id']}', height: 180),
+              PropertyPhoto(path: '$path/${photos[index]['id']}', height: 160),
+              Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: Text('Photo ${index + 1}',
+                style: const TextStyle(fontWeight: FontWeight.w700))),
               Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
                   if (photos[index]['cover'] == true) const StatusBadge('COVER')

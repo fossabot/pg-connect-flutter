@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/data_providers.dart';
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/design_widgets.dart';
 
 class PropertyAmenitiesScreen extends ConsumerStatefulWidget {
   const PropertyAmenitiesScreen({super.key, required this.propertyId});
@@ -60,18 +62,39 @@ class _PropertyAmenitiesScreenState extends ConsumerState<PropertyAmenitiesScree
     body: loading ? const Center(child: CircularProgressIndicator()) :
       error != null && amenities.isEmpty ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(error!), TextButton(onPressed: load, child: const Text('Retry')),
-      ])) : ListView(padding: const EdgeInsets.all(20), children: [
-        const Text('Select the amenities available at this property.'),
-        for (final item in amenities) CheckboxListTile(
-          title: Text(item['name'] as String),
-          value: selected.contains(item['code']),
-          onChanged: busy ? null : (value) => setState(() {
-            if (value == true) { selected.add(item['code'] as String); }
-            else { selected.remove(item['code']); }
-          }),
-        ),
-        if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
-        FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Saving...' : 'Save amenities')),
+      ])) : ListView(padding: const EdgeInsets.all(16), children: [
+        const EditorialHeading('Property amenities',
+          subtitle: 'Select the amenities available at this property.'),
+        const SizedBox(height: 24),
+        DesignPanel(padding: const EdgeInsets.all(20), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            LayoutBuilder(builder: (context, constraints) => Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final item in amenities) SizedBox(
+                width: (constraints.maxWidth - 8) / 2,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: selected.contains(item['code']) ? AppTheme.paleGreen : Colors.white,
+                    border: Border.all(color: selected.contains(item['code']) ? AppTheme.green : AppTheme.border),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Material(type: MaterialType.transparency, child: CheckboxListTile(
+                    dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(item['name'] as String, style: const TextStyle(fontSize: 14)),
+                    value: selected.contains(item['code']),
+                    onChanged: busy ? null : (value) => setState(() {
+                      if (value == true) { selected.add(item['code'] as String); }
+                      else { selected.remove(item['code']); }
+                    }),
+                  )),
+                ),
+              ),
+            ])),
+            if (error != null) Padding(padding: const EdgeInsets.only(top: 12),
+              child: Text(error!, style: const TextStyle(color: Colors.red))),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Saving...' : 'Save amenities')),
+          ])),
       ]),
   );
 }

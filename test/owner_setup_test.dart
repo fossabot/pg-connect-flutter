@@ -25,6 +25,8 @@ class TestPhotoPicker extends ImagePicker {
 
 void main() {
   testWidgets('saves selected catalog amenities for the owner property', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     FlutterSecureStorage.setMockInitialValues({'pg_connect_access_token': 'token'});
     final api = ApiClient(TokenStorage());
     List<dynamic>? saved;
@@ -130,7 +132,8 @@ void main() {
         child: const Text('Open form')))))));
     await tester.tap(find.text('Open form'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Save property'));
+    await tester.scrollUntilVisible(find.text('Save property'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save property'));
     await tester.pumpAndSettle();
     expect(find.text('This field is required.'), findsWidgets);
@@ -138,7 +141,8 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'Address'), 'Main Road');
     await tester.enterText(find.widgetWithText(TextFormField, 'Area'), 'OMR');
     await tester.enterText(find.widgetWithText(TextFormField, 'City'), 'Chennai');
-    await tester.ensureVisible(find.text('Save property'));
+    await tester.scrollUntilVisible(find.text('Save property'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save property'));
     await tester.pumpAndSettle();
     expect(sent, {'name': 'Test PG', 'description': '', 'address': 'Main Road',
@@ -162,18 +166,50 @@ void main() {
     await tester.tap(find.text('Open invoice'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'Amount (INR)'), '8000.50');
-    await tester.tap(find.text('Create invoice'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Create invoice'));
     await tester.pump();
     expect(find.text('Select a due date.'), findsOneWidget);
     await tester.tap(find.text('Select due date'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Create invoice'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Create invoice'));
     await tester.pumpAndSettle();
     expect(sent?['bookingId'], 'booking-id');
     expect(sent?['amount'], '8000.50');
     expect(sent?['dueDate'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
+  });
+
+  testWidgets('invoice creation offers only approved bookings', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({'pg_connect_access_token': 'token'});
+    final api = ApiClient(TokenStorage());
+    Map<String, dynamic>? sent;
+    api.dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      expect(request.path, '/owner/invoices');
+      sent = Map<String, dynamic>.from(request.data as Map);
+      handler.resolve(Response(requestOptions: request, statusCode: 200, data: {'id': 'invoice-id'}));
+    }));
+    await tester.pumpWidget(ProviderScope(overrides: [
+      apiClientProvider.overrideWithValue(api),
+      ownerBookingsProvider.overrideWith((ref) async => [
+        {'id': 'pending', 'status': 'PENDING', 'tenantName': 'Pending', 'propertyName': 'Home'},
+        {'id': 'approved', 'status': 'APPROVED', 'tenantName': 'Resident', 'propertyName': 'Home'},
+      ]),
+    ], child: const MaterialApp(home: CreateInvoice())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Approved booking'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pending · Home'), findsNothing);
+    await tester.tap(find.text('Resident · Home').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Amount (INR)'), '8000');
+    await tester.tap(find.text('Select due date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Create invoice'));
+    await tester.pumpAndSettle();
+    expect(sent?['bookingId'], 'approved');
   });
 
   testWidgets('adds a room and bed to a property', (tester) async {

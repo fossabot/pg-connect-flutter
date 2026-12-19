@@ -25,6 +25,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool busy = false;
   bool phoneConsent = false;
   bool completing = false;
+  bool showPhone = false;
   int requestGeneration = 0;
 
   @override
@@ -147,80 +148,206 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  void back() {
+    setState(() {
+      if (requestedPhone != null) {
+        requestGeneration++;
+        requestedPhone = null;
+        verificationId = null;
+        resendToken = null;
+        devCode = null;
+        code.clear();
+      } else {
+        showPhone = false;
+      }
+      error = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
     if (auth.loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    return Scaffold(body: SafeArea(child: Center(child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: Column(
+    final configured = firebaseAuthEnabled || (kDebugMode && developmentOtp);
+    final enteringCode = requestedPhone != null;
+    return PopScope(
+      canPop: !showPhone,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && showPhone && !busy) back();
+      },
+      child: Scaffold(
+      appBar: const BrandHeader(),
+      body: SafeArea(child: Align(alignment: Alignment.topCenter, child: SingleChildScrollView(
+      key: ValueKey(!showPhone ? 'welcome' : enteringCode ? 'code' : 'phone'),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 512), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: AppTheme.forest, borderRadius: BorderRadius.circular(16)),
-            child: const Icon(Icons.home_rounded, color: Colors.white, size: 28),
+          if (showPhone) ...[
+            TextButton.icon(onPressed: busy ? null : back, icon: const Icon(Icons.arrow_back, size: 18),
+              label: const Text('Back')),
+            const SizedBox(height: 8),
+          ],
+          EditorialHeading(
+            !showPhone ? 'Welcome to PG Connect' : enteringCode ? 'Enter the verification code' : 'Phone sign-in',
+            subtitle: !showPhone ? null : enteringCode
+              ? (firebaseAuthEnabled ? 'Code sent to $requestedPhone.' : 'No SMS was sent. Use the development code below.')
+              : 'Enter your phone number with country code.',
           ),
-          const SizedBox(height: 28),
-          Text('Welcome to PG Connect', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          const Text('A better way to feel at home.', style: TextStyle(color: AppTheme.muted)),
           const SizedBox(height: 24),
           if (auth.error != null) ...[
             Text(auth.error!, style: const TextStyle(color: Colors.red)),
             TextButton(onPressed: () => ref.read(authControllerProvider.notifier).restore(), child: const Text('Retry session')),
           ],
-          if (firebaseAuthEnabled) ...[
-            const Text('Your phone number is sent to Google for verification and abuse prevention. SMS charges may apply.'),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              value: phoneConsent,
-              onChanged: busy || requestedPhone != null ? null : (value) => setState(() => phoneConsent = value == true),
-              title: const Text('I agree to phone verification.'),
-              controlAffinity: ListTileControlAffinity.leading,
-            ),
-            TextField(controller: name, enabled: !busy && requestedPhone == null,
-              maxLength: 150, decoration: const InputDecoration(labelText: 'Full name')),
-            TextField(controller: phone, enabled: !busy && requestedPhone == null,
-              keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone with country code')),
-            if (requestedPhone != null) ...[
-              const SizedBox(height: 12),
-              Text('Code sent to $requestedPhone'),
-              TextField(controller: code, keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Six-digit code')),
-              TextButton(onPressed: busy ? null : request, child: const Text('Request a new code')),
-              TextButton(onPressed: busy ? null : () => setState(() {
-                requestGeneration++;
-                requestedPhone = null; verificationId = null; resendToken = null; code.clear(); error = null;
-              }), child: const Text('Change phone')),
-            ],
-            if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(error!, style: const TextStyle(color: Colors.red))),
-            const SizedBox(height: 16),
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: busy ? null : (requestedPhone == null ? request : verify),
-              child: Text(busy ? 'Please wait...' : requestedPhone == null ? 'Request code' : 'Sign in'))),
-          ] else if (!kDebugMode || !developmentOtp)
-            const Text('Production sign-in is not configured. Enable DEVELOPMENT_OTP only for local development.')
-          else ...[
-            const DesignPanel(color: AppTheme.paleGreen, child: Text('Development sign-in: the test code is displayed here; no SMS is sent.')),
-            const SizedBox(height: 20),
-            TextField(controller: phone, enabled: !busy && requestedPhone == null,
-              keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone with country code')),
-            if (requestedPhone != null) ...[
-              const SizedBox(height: 12),
-              Text('Development code: $devCode'),
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'Full name')),
-              TextField(controller: code, keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Six-digit code')),
-              TextButton(onPressed: busy ? null : () => setState(() { requestedPhone = null; devCode = null; code.clear(); }),
-                child: const Text('Change phone or request a new code')),
-            ],
-            if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(error!, style: const TextStyle(color: Colors.red))),
-            const SizedBox(height: 16),
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: busy ? null : (requestedPhone == null ? request : verify),
-              child: Text(busy ? 'Please wait...' : requestedPhone == null ? 'Request code' : 'Sign in'))),
-          ],
+          if (!showPhone)
+            _WelcomePanel(
+              development: !firebaseAuthEnabled && configured,
+              onContinue: configured ? () => setState(() => showPhone = true) : null,
+            )
+          else
+            DesignPanel(padding: const EdgeInsets.all(20), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (!enteringCode) ...[
+                  if (firebaseAuthEnabled) ...[
+                    const Text('Your phone number is sent to Google for verification and abuse prevention. SMS charges may apply.'),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: phoneConsent,
+                      onChanged: busy ? null : (value) => setState(() => phoneConsent = value == true),
+                      title: const Text('I agree to phone verification.'),
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
+                    const _FieldLabel('Full name'),
+                    TextField(controller: name, enabled: !busy, maxLength: 150,
+                      decoration: const InputDecoration(hintText: 'Full name')),
+                    const SizedBox(height: 16),
+                  ],
+                  const _FieldLabel('Phone with country code'),
+                  TextField(controller: phone, enabled: !busy, keyboardType: TextInputType.phone,
+                    autofillHints: const [AutofillHints.telephoneNumber],
+                    decoration: const InputDecoration(hintText: '+919876543210')),
+                ] else ...[
+                  if (!firebaseAuthEnabled) ...[
+                    Text('Development code: $devCode', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 16),
+                    const _FieldLabel('Full name'),
+                    TextField(controller: name, enabled: !busy, maxLength: 150,
+                      decoration: const InputDecoration(hintText: 'Full name')),
+                    const SizedBox(height: 16),
+                  ],
+                  const _FieldLabel('Six-digit code'),
+                  TextField(controller: code, enabled: !busy, keyboardType: TextInputType.number,
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    decoration: const InputDecoration(hintText: 'Six-digit code')),
+                ],
+                if (error != null) Padding(padding: const EdgeInsets.only(top: 12),
+                  child: Text(error!, style: const TextStyle(color: Colors.red))),
+                const SizedBox(height: 16),
+                SizedBox(width: double.infinity, child: FilledButton(
+                  onPressed: busy ? null : (enteringCode ? verify : request),
+                  child: Text(busy ? 'Please wait...' : enteringCode ? 'Sign in' : 'Request code'))),
+                if (enteringCode && firebaseAuthEnabled)
+                  TextButton(onPressed: busy ? null : request, child: const Text('Request a new code')),
+              ],
+            )),
+          if (!configured) const Padding(padding: EdgeInsets.only(top: 16),
+            child: Text('Production sign-in is not configured. Enable DEVELOPMENT_OTP only for local development.')),
         ])),
-    ))));
+    )))));
   }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+  );
+}
+
+class _WelcomePanel extends StatelessWidget {
+  const _WelcomePanel({required this.development, required this.onContinue});
+  final bool development;
+  final VoidCallback? onContinue;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(color: AppTheme.forest, borderRadius: BorderRadius.circular(20)),
+    child: Stack(children: [
+      const Positioned.fill(child: Align(alignment: Alignment.bottomRight,
+        child: FractionallySizedBox(widthFactor: .66, child: SizedBox(height: 180,
+          child: CustomPaint(painter: _HomeIllustration()))))),
+      Padding(padding: const EdgeInsets.all(24), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: AppTheme.paleGreen, borderRadius: BorderRadius.circular(30)),
+            child: Text(development ? 'Development access' : 'Phone sign-in',
+              style: const TextStyle(color: AppTheme.forest, fontSize: 12, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(height: 16),
+          const SizedBox(width: 250, child: Text('A place to feel at home.',
+            style: TextStyle(color: Colors.white, fontFamily: 'serif', fontSize: 36, height: 1.15))),
+          const SizedBox(height: 12),
+          SizedBox(width: 260, child: Text(
+            development ? 'Use a phone number and a development code. No SMS is sent.' : 'Sign in with your phone number to continue.',
+            style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.5))),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: onContinue,
+            style: OutlinedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppTheme.forest,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)),
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.arrow_forward, size: 18),
+            label: const Text('Continue with phone'),
+          ),
+        ],
+      )),
+    ]),
+  );
+}
+
+class _HomeIllustration extends CustomPainter {
+  const _HomeIllustration();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 560;
+    canvas.save();
+    canvas.translate(0, size.height - 300 * scale);
+    canvas.scale(scale);
+    final fill = Paint();
+    final line = Paint()..color = const Color(0xFFA5BFA2).withValues(alpha: .55)
+      ..style = PaintingStyle.stroke..strokeWidth = 1.4;
+    canvas.drawCircle(const Offset(373, 153), 128, fill..color = const Color(0xFF214B3E));
+    canvas.drawCircle(const Offset(452, 69), 24, fill..color = AppTheme.coral.withValues(alpha: .65));
+    void shape(List<Offset> points, Color color) {
+      final path = Path()..moveTo(points.first.dx, points.first.dy);
+      for (final point in points.skip(1)) { path.lineTo(point.dx, point.dy); }
+      path.close();
+      canvas.drawPath(path, fill..color = color);
+      canvas.drawPath(path, line);
+    }
+    shape([const Offset(205, 155), const Offset(362, 155), const Offset(362, 253), const Offset(205, 253)], const Color(0xFF315949));
+    shape([const Offset(350, 144), const Offset(474, 144), const Offset(474, 253), const Offset(350, 253)], const Color(0xFF244C3E));
+    shape([const Offset(187, 157), const Offset(281, 80), const Offset(371, 157)], const Color(0xFF406650));
+    shape([const Offset(332, 146), const Offset(410, 82), const Offset(490, 146)], const Color(0xFF53755E));
+    for (final rect in [
+      const Rect.fromLTWH(225, 179, 22, 29), const Rect.fromLTWH(314, 179, 22, 29),
+      const Rect.fromLTWH(375, 171, 28, 29), const Rect.fromLTWH(424, 171, 28, 29),
+    ]) {
+      canvas.drawRect(rect, fill..color = const Color(0xFFA4BD91).withValues(alpha: .65));
+    }
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(260, 184, 42, 69), const Radius.circular(21)),
+      fill..color = AppTheme.forest);
+    canvas.drawLine(const Offset(101, 253), const Offset(534, 253), line);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

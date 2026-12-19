@@ -54,10 +54,16 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white, indicatorColor: paleGreen,
+        backgroundColor: const Color(0xFFFCFDF9), indicatorColor: paleGreen, height: 67,
+        iconTheme: WidgetStateProperty.all(const IconThemeData(size: 19)),
         labelTextStyle: WidgetStateProperty.all(
-          const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+          const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
         ),
+      ),
+      chipTheme: const ChipThemeData(
+        backgroundColor: Colors.white,
+        selectedColor: paleGreen,
+        shape: StadiumBorder(side: BorderSide(color: border)),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: forest, foregroundColor: Colors.white,

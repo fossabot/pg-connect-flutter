@@ -44,6 +44,11 @@ jobs:
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
       # The analysis requires to retrieve dependencies and build successfully
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: '3.50.1'
+          cache: true
       - name: Build
         run: |
           flutter pub get --enforce-lockfile

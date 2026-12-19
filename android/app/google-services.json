@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "519189939848",
+    "project_id": "pg-connect-test",
+    "storage_bucket": "pg-connect-test.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:519189939848:android:83f14407973ed8c696013d",
+        "android_client_info": {
+          "package_name": "com.example.pg_connect"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBywecDayJjIjqNnm2Cri1yFIm5Ndaplq8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
